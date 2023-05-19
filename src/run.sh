@@ -1,6 +1,11 @@
 #!/bin/bash
 
-echo Waiting for mysql
+echo =================== whoami
+
+id
+
+echo ======================================================== Waiting for mysql
+
 while ! python3 ./helper.py ping ; do
     sleep 2
 done
