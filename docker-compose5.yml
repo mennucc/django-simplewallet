@@ -1,7 +1,7 @@
 version: '3'
 
 services:
-  mysql:
+  mysql5:
     image: mysql:5
     volumes:
       - mysql5_data:/var/lib/mysql
@@ -16,11 +16,11 @@ services:
         retries: 4
         # needs version 3.4 start_period: 40s
 
-  app:
+  app5:
     depends_on:
-      - mysql
+      - mysql5
     build: src/
-    image: djangosimplewallet
+    image: djangosimplewallet5
     working_dir: /src
     volumes:
       - mysql5_run:/var/run/mysql
@@ -28,7 +28,7 @@ services:
       - "8000:8000"
     environment:
       DOCKER_DATABASE_VERSION: 5
-      DOCKER_DATABASE_URL: mysql://root:verjbramn3@mysql/pursed
+      DOCKER_DATABASE_URL: mysql://root:verjbramn3@mysql5/pursed
     command: ./run.sh
 
 
