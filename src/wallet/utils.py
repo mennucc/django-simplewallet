@@ -35,7 +35,7 @@ def encode_purchase(purchase_amount, description, pickled_function, redirect_ok,
     # convert to UNIX line ending
     description = re.sub("\r\n", '\n', description)
     #
-    return signing.dumps([purchase_amount, description, pickled_function, redirect_ok, redirect_fails])
+    return signing.dumps([purchase_amount, description, pickled_function, redirect_ok, redirect_fails], compress=True)
 
 def purchase_as_dict(purchase_amount, description, pickled_function, redirect_ok, redirect_fails):
     # convert to UNIX line ending
