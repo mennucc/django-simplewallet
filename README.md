@@ -216,3 +216,10 @@ History
 This project is a fork of
 https://github.com/thejpanganiban/django-pursed
 by Jesse Panganiban
+
+Acknowledgements
+================
+
+The author uses the Python code editor
+`"wing8" by Wingware <http://wingware.com>`_
+to develop this project.
