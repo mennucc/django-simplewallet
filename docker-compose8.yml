@@ -1,0 +1,37 @@
+version: '3'
+
+services:
+  mysql8:
+    image: mysql:8
+    volumes:
+      - mysql8_data:/var/lib/mysql
+      - mysql8_run:/var/run/mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: verjbramn8
+      MYSQL_DATABASE: pursed
+    healthcheck:
+        test: ["CMD", "mysqladmin", "--password=verjbramn8", "ping"]
+        interval: 5s
+        timeout: 15s
+        retries: 4
+        # needs version 3.4 start_period: 40s
+
+  app8:
+    depends_on:
+      - mysql8
+    build: src/
+    image: djangosimplewallet8
+    working_dir: /src
+    volumes:
+      - mysql8_run:/var/run/mysql
+    ports:
+      - "8000:8000"
+    environment:
+      DOCKER_DATABASE_VERSION: 8
+      DOCKER_DATABASE_URL: mysql://root:verjbramn8@mysql8/pursed
+    command: ./run.sh
+
+
+volumes:
+  mysql8_data:
+  mysql8_run:
