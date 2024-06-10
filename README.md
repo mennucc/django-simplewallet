@@ -216,3 +216,9 @@ History
 This project is a fork of
 https://github.com/thejpanganiban/django-pursed
 by Jesse Panganiban
+
+### Infrastructure model
+![Infrastructure main model](.infragenie/infrastructure_main_model.svg)
+- [app component model](.infragenie/app_component_model.svg)
+
+---
