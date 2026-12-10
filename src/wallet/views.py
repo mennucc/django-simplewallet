@@ -249,6 +249,9 @@ def purchase(request):
     # https://docs.djangoproject.com/en/3.0/topics/db/transactions/
     try:
         with transaction.atomic():
+            # lock the wallet: two purchases of this user run one after the other
+            # (`withdraw` checks the balance again, on the locked row)
+            wallet = Wallet.objects.select_for_update().get(pk=wallet.pk)
             if value > wallet.current_balance:
                 messages.add_message(request,messages.ERROR, 'This wallet has insufficient balance.')
                 return redirect(V['redirect_fails'])

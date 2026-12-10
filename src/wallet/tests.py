@@ -172,3 +172,61 @@ class OperationsTestCase(UsersTestCase):
         self.assertEqual(wallet.current_balance, 60)
 
 
+
+
+class StaleWalletTestCase(WalletTestCase):
+    """Two copies of the same wallet, loaded before the operations, as with two
+    concurrent requests (e.g. two purchases): no lost update (BUGS26 S3)."""
+
+    def test_stale_withdraw(self):
+        self._create_initial_balance(100)
+        a = Wallet.objects.get(pk=self.wallet.pk)
+        b = Wallet.objects.get(pk=self.wallet.pk)
+        a.withdraw(60)
+        # `b` still believes the balance is 100
+        with self.assertRaises(InsufficientBalance):
+            b.withdraw(60)
+        wallet = Wallet.objects.get(pk=self.wallet.pk)
+        self.assertEqual(wallet.current_balance, 40)
+        self.assertEqual(wallet.transaction_set.filter(value__lt=0).count(), 1)
+
+    def test_stale_deposit(self):
+        a = Wallet.objects.get(pk=self.wallet.pk)
+        b = Wallet.objects.get(pk=self.wallet.pk)
+        a.deposit(30)
+        b.deposit(50)
+        wallet = Wallet.objects.get(pk=self.wallet.pk)
+        self.assertEqual(wallet.current_balance, 80)
+        self.assertEqual(b.current_balance, 80)
+        self.assertEqual([t.running_balance for t in wallet.transaction_set.order_by('id')], [30, 80])
+
+
+def _buy_ok(request):
+    " a buying function for the tests (module level: it is pickled) "
+    return {'return_code': True}
+
+
+class PurchaseViewTestCase(WalletTestCase):
+    """The purchase view, end to end (BUGS26 S3)."""
+
+    def _post(self, amount):
+        from django.test import Client
+        from django.urls import reverse
+        from .utils import encode_purchase, encode_buying_function, purchase_as_dict
+        fields = (str(amount), 'a test purchase', encode_buying_function(_buy_ok), '/ok', '/fails')
+        data = purchase_as_dict(*fields)
+        data['encoded'] = encode_purchase(*fields)
+        client = Client()
+        client.force_login(self.user)
+        return client.post(reverse('wallet:purchase'), data)
+
+    def test_purchase(self):
+        self._create_initial_balance(100)
+        r = self._post(60)
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r['Location'], '/ok')
+        r = self._post(60)
+        self.assertEqual(r['Location'], '/fails')
+        wallet = Wallet.objects.get(pk=self.wallet.pk)
+        self.assertEqual(wallet.current_balance, 40)
+        self.assertEqual(wallet.transaction_set.filter(value__lt=0).count(), 1)
