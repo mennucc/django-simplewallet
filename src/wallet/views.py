@@ -194,7 +194,7 @@ def authorize_purchase_from_encoded__(request, encoded):
     currency_name = currency_name_
     currency_icon = currency_icon_
     wallet = get_wallet_or_create(request.user)
-    purchase_amount, description, pickled_function, redirect_ok, redirect_fails =  signing.loads(encoded)
+    purchase_amount, description, pickled_function, redirect_ok, redirect_fails =  decode_purchase(encoded)
     D = purchase_as_dict(purchase_amount, description, pickled_function, redirect_ok, redirect_fails)
     D ['encoded'] = encoded
     purchaseform = PurchaseForm(D)

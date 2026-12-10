@@ -230,3 +230,37 @@ class PurchaseViewTestCase(WalletTestCase):
         wallet = Wallet.objects.get(pk=self.wallet.pk)
         self.assertEqual(wallet.current_balance, 40)
         self.assertEqual(wallet.transaction_set.filter(value__lt=0).count(), 1)
+
+
+class ContractTestCase(WalletTestCase):
+    """Contracts have their own salt; an invalid one is a SuspiciousOperation (BUGS26 S4)."""
+
+    def test_salt(self):
+        from django.core import signing
+        from django.core.exceptions import SuspiciousOperation
+        from .utils import encode_purchase, decode_purchase, encode_buying_function
+        fields = ['5', 'd', encode_buying_function(_buy_ok), '/ok', '/fails']
+        self.assertEqual(decode_purchase(encode_purchase(*fields)), fields)
+        # the same list, signed with the default salt, is not a contract
+        with self.assertRaises(SuspiciousOperation):
+            decode_purchase(signing.dumps(fields, compress=True))
+        with self.assertRaises(SuspiciousOperation):
+            decode_purchase('garbage')
+
+    def test_purchase_with_forged_contract(self):
+        """a contract signed with the default salt: 400, nothing withdrawn"""
+        from django.core import signing
+        from django.test import Client
+        from django.urls import reverse
+        from .utils import encode_buying_function, purchase_as_dict
+        self._create_initial_balance(100)
+        fields = ['60', 'd', encode_buying_function(_buy_ok), '/ok', '/fails']
+        data = purchase_as_dict(*fields)
+        data['encoded'] = signing.dumps(fields, compress=True)
+        client = Client()
+        client.force_login(self.user)
+        r = client.post(reverse('wallet:purchase'), data)
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(Wallet.objects.get(pk=self.wallet.pk).current_balance, 100)
+        r = client.get(reverse('wallet:authorize_purchase_url', kwargs={'encoded': 'garbage'}))
+        self.assertEqual(r.status_code, 400)

@@ -21,6 +21,11 @@ from django.db import models, transaction
 from django import forms
 from django.core import signing
 
+# the contracts are signed with their own salt: a value signed elsewhere in the
+# site with the default salt of `signing.dumps` can never pass for a contract
+# (a contract carries a pickled function, that `purchase` unpickles)
+PURCHASE_SALT = 'wallet.purchase'
+
 def encode_buying_function(function):
     return base64.b64encode(pickle.dumps(function)).decode()
 
@@ -35,7 +40,19 @@ def encode_purchase(purchase_amount, description, pickled_function, redirect_ok,
     # convert to UNIX line ending
     description = re.sub("\r\n", '\n', description)
     #
-    return signing.dumps([purchase_amount, description, pickled_function, redirect_ok, redirect_fails], compress=True)
+    return signing.dumps([purchase_amount, description, pickled_function, redirect_ok, redirect_fails],
+                         salt=PURCHASE_SALT, compress=True)
+
+def decode_purchase(encoded):
+    """ returns the list `[purchase_amount, description, pickled_function, redirect_ok, redirect_fails]`
+    of a contract made by `encode_purchase`; raises SuspiciousOperation if it is not valid """
+    try:
+        L = signing.loads(encoded, salt=PURCHASE_SALT)
+    except signing.BadSignature as e:
+        raise SuspiciousOperation('Invalid purchase contract: %s' % (e,))
+    if not (isinstance(L, list) and len(L) == 5 and all(isinstance(j, str) for j in L)):
+        raise SuspiciousOperation('Invalid purchase contract')
+    return L
 
 def purchase_as_dict(purchase_amount, description, pickled_function, redirect_ok, redirect_fails):
     # convert to UNIX line ending
@@ -52,7 +69,7 @@ def purchase_as_dict(purchase_amount, description, pickled_function, redirect_ok
 
 def verify_purchase(form):
     encoded = form.cleaned_data['encoded']
-    purchase_amount, description, pickled_function, redirect_ok, redirect_fails =  signing.loads(encoded)
+    purchase_amount, description, pickled_function, redirect_ok, redirect_fails =  decode_purchase(encoded)
     D = purchase_as_dict(purchase_amount, description, pickled_function, redirect_ok, redirect_fails)
     #
     O = copy.copy(form.cleaned_data)
